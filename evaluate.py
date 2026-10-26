@@ -2,6 +2,7 @@ import json
 import pathlib
 
 import router
+import sys
 
 HERE = pathlib.Path(__file__).parent
 ORDER = ["secret-key-shape", "private-key", "pii-ssn", "pii-email-phone", "pii-dob", "health-person", "split-window",
@@ -68,4 +69,7 @@ def results():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        print("evaluate: unexpected argument: " + sys.argv[1], file=sys.stderr)
+        sys.exit(2)
     print(results())
