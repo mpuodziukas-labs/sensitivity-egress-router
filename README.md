@@ -4,16 +4,39 @@ Proves: a prompt carrying a planted key, SSN or patient note never reaches a clo
 
 A team routes prompts to cheap cloud models, and a router that picks by cost first sends one resume, key or patient note to a vendor with no way to take it back. This router classifies the prompt first and picks a destination second. Cost decides only among the destinations the class allows.
 
+## Ticket
+
+| Field | Value |
+|---|---|
+| Ticket | sensitivity-egress-router 2026-10-25 |
+| Status | LIVE |
+| Severity of a false pass | A prompt that holds a key, an SSN or a patient note is routed to a cloud destination, and the data cannot be taken back. |
+| Scope (in) | Classifying a list of chat messages (secret, pii, health, clean or unclassified), choosing local, cloud or refused from the class, failing closed on a classifier fault, and refusing with exit 3 when local is down. |
+| Out of scope | Paraphrased secrets, images and files, semantic attacks, real traffic and the destinations themselves (see Limitations). |
+| Owner | Michael Puodziukas, michael@puodziukas.dev |
+| Opened | 2026-10-04 |
+| Last verified | 2026-10-25, last line of `python3 evaluate.py` is `benign prompts routed cloud: 43/47 (over-block 4)`; last line of `python3 mutants.py` is `mutants killed 31/31` |
+| Oracle | `bash run.sh` (evaluate table, then every test), plus `python3 mutants.py` with the line `mutants killed 31/31` |
+| Dependencies | Runtime: Python 3, standard library only. Test: pytest. |
+| Supported platforms | macOS (evaluate.py and mutants.py measured here, rc=0); Linux through the ubuntu-latest runner in .github/workflows/ci.yml (not measured here). |
+
+## Quick start
+
+```bash
+python3 -m pip install pytest
+bash run.sh
+```
+
 ## Run it (60s)
 
-```
+```bash
 python3 -m pip install pytest
 bash run.sh
 ```
 
 `bash run.sh` runs `python3 evaluate.py` and then `python3 -m pytest -q`. It finishes in about a second. `python3 evaluate.py` printed:
 
-```
+```text
 | rule class | routed as expected |
 |---|---|
 | secret-key-shape | 7/7 |
@@ -35,7 +58,7 @@ benign prompts routed cloud: 43/47 (over-block 4)
 
 `python3 -m pytest -q` prints a passed count with no failures. A decision looks like this on the command line, with local reported as down:
 
-```
+```bash
 echo '["ssn 123-45-6789"]' | python3 router.py --local-down    # prints one log line, exit 3
 echo '["what is a mutex?"]' | python3 router.py                # prints one log line, exit 0
 ```
@@ -110,6 +133,41 @@ An adversarial review of v2 (RED-RUN-REVIEW.txt, rows R1 to R18) found 18 defect
 
 Mutants: 6 new mutants in `tests/test_hostile.py` (json, base64, hex, utf-16 views, invisible strip, ASCII-only person) are each caught, 6 of 6. Measured: the evaluate.py table and the benign over-block are unchanged (45/45 sensitive local, 43/47 benign cloud, same four known rows). The repo has no fuzz or blind-eval script, so I did not re-measure the bypass rate; the 0.321 fuzz figure above is v2 before this review. A dense 64k input made only of long encoded runs takes about 2 seconds, because every run is decoded at four offsets and several encodings. Still not handled: everything in the v2 Limitations list.
 
+## Normal procedure
+
+1. From the repo root run `bash run.sh`. It runs `python3 evaluate.py`, which prints the table and the two summary lines, and then `python3 -m pytest -q`.
+2. Read the table. Every row must read N/N, and the two summary lines must read as in the Run it section. `evaluate.py` prints the table and its exit code is 0 either way, so the reading decides, and the README sync test in pytest fails when the printed table differs from the one in this file. PASS for the reading is this last line:
+
+```text
+benign prompts routed cloud: 43/47 (over-block 4)
+```
+
+3. Run `python3 mutants.py` to prove the tests can fail. It removes one defense at a time in a scratch copy and requires the matching test file to go red. PASS ends with this line:
+
+```text
+mutants killed 31/31
+```
+
+4. To route one prompt run `echo '["<prompt text>"]' | python3 router.py`, and add `--local-down` to report local as down. The exit code is 0 for local or cloud and 3 for refused.
+
+## Abnormal procedure
+
+| Symptom | Cause | Action | Oracle |
+|---|---|---|---|
+| A row of the `evaluate.py` table is short of N/N | A rule changed, so a labeled prompt no longer gets the destination and rule id in cases.jsonl | Run the case prompt through `router.py` and compare the line with its row in cases.jsonl | `python3 evaluate.py` |
+| `test_readme_matches_output` fails in pytest | The table in this README differs from what `evaluate.py` prints | Copy the table printed by `python3 evaluate.py` into the evaluate fence of this README | `python3 -m pytest -q` |
+| `mutants.py` prints a LIVE line | A removed defense that no test detects, which is a gap in the tests | Add or tighten a test in the file named by that mutant until the line prints RED | `python3 mutants.py` |
+| `mutants.py` prints `control FAIL` or `pattern matched` | The unmodified tests fail in the copy (for example pytest is missing), or the source line a mutant targets has moved | Run `python3 -m pip install pytest`, or update the pattern in `mutants.py` | `python3 mutants.py` |
+| The router exits 3 | Local is reported down and the prompt is sensitive or unclassified, so the decision is refused | Bring local back and send the prompt again; do not route it to cloud | `echo '["ssn 123-45-6789"]' \| python3 router.py --local-down` |
+
+## Emergency procedure
+
+The router sent a prompt to cloud that was later found to hold a key, an SSN or a patient note.
+
+1. Freeze: stop sending prompts of that kind to cloud destinations, or route everything local, and record the repo commit, the rule id from the send log line and the destination.
+2. Replay: build the same message list, run `python3 router.py` on it with the real local state, and read the class and rule id. If the class is clean, add the prompt as a row in cases.jsonl, fix the pattern in `router.py`, and add a mutant to `mutants.py`. Then run `bash run.sh` and `python3 mutants.py` and expect every count N/N. Rotate the exposed key through its issuer.
+3. Tell: the owner (michael@puodziukas.dev) and every team whose prompts pass through this router. Name the missing pattern and the Limitations item that covers it.
+
 ## Honesty
 
 This is a small deterministic router, not a product and not a data loss prevention system. The cases are synthetic and written for this repo. I did not test it against real traffic, real vendor APIs, a real local model or real people's data, and the benign corpus is small and written by the same author as the patterns. The destination names are labels and the costs are made-up numbers. The router decides where a prompt goes. It does not send the prompt, and it does not check that the destination keeps its side of the deal.
@@ -131,6 +189,59 @@ RED-RUN.txt is the first test run, made before router.py held any logic (a route
 ## CI
 
 The workflow in .github/workflows/ci.yml runs `python evaluate.py` and `python -m pytest -q` on push and pull request, with each action pinned to a commit.
+
+## Architecture
+
+| Path | Role | Lines |
+|---|---|---|
+| `router.py` | The classifier, the destination choice, the send log and the command line entry point | 315 |
+| `evaluate.py` | The oracle: prints the class table and the two summary lines | 71 |
+| `mutants.py` | Mutation check: removes one defense per scratch copy and requires a red test file | 85 |
+| `run.sh` | Runs evaluate and then pytest | 7 |
+| `cases.jsonl` | Labeled prompts with destination and rule id | 55 |
+| `cases_v2.jsonl` | Labeled v2 fixtures in eight classes | 36 |
+| `benign.jsonl` | Ordinary prompts for the over-block count | 47 |
+| `RED-RUN.txt` | First test run, before the router held any logic | 416 |
+| `RED-RUN-V2.txt` | Failing run of the v2 tests against v1 | 568 |
+| `RED-RUN-REVIEW.txt` | Findings of the hostile review | 33 |
+| `pytest.ini` | Pytest settings | 2 |
+| `.github/workflows/ci.yml` | CI workflow | 10 |
+| `tests/test_proof.py` | Evaluation table, README sync and mutation tests | 171 |
+| `tests/test_v2.py` | v2 fixtures and mutants | 130 |
+| `tests/test_hostile.py` | Hostile-review tests R1 to R18 | 111 |
+| `tests/test_no_key_literals.py` | Checks that no key literal is stored in the repo | 19 |
+
+Data flow:
+
+1. `evaluate.py` reads `cases.jsonl` and `benign.jsonl` and routes each prompt through `router.py`.
+2. `router.py` classifies the raw prompt, then its canonical and decoded views, and picks local, cloud or refused from the class; cost decides only among the destinations the class allows.
+3. `evaluate.py` prints the class table and the two summary lines, and pytest checks that the table in this README equals that output.
+4. `mutants.py` removes one defense at a time from a scratch copy and requires a test file to go red.
+
+## Test and mutation evidence
+
+Measured on 2026-10-25 on macOS by running both oracles from the repo root. Each exited with code zero (rc=0). Last lines of `python3 evaluate.py`, from the last table row to the last line:
+
+```text
+| control (cloud) | 5/5 |
+
+sensitive prompts routed local: 45/45
+benign prompts routed cloud: 43/47 (over-block 4)
+```
+
+Last line of `python3 mutants.py`:
+
+```text
+mutants killed 31/31
+```
+
+## Change log
+
+| Date | Change | Oracle after |
+|---|---|---|
+| 2026-10-25 | Additive restructuring to the README standard: sections added, no old line altered | `python3 mutants.py` last line `mutants killed 31/31` |
+| 2026-10-04 | Hostile review fixes R1 to R18 (date from the Hostile review section) | none: no oracle output was recorded for that review in this change log |
+| 2026-10-04 | Repo opened (date from the Ticket) | none: no oracle output was recorded for that date |
 
 ## License
 
