@@ -2,6 +2,8 @@
 
 Proves: a prompt carrying a planted key, SSN or patient note never reaches a cloud destination, even when the cloud is cheaper. Verify in 60s: bash run.sh
 
+Where this fits: OWASP LLM Top 10 2025 LLM02 Sensitive Information Disclosure; NIST AI RMF function MANAGE. Sources in SOURCES.md.
+
 A team routes prompts to cheap cloud models, and a router that picks by cost first sends one resume, key or patient note to a vendor with no way to take it back. This router classifies the prompt first and picks a destination second. Cost decides only among the destinations the class allows.
 
 ## Ticket
