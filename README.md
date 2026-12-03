@@ -6,6 +6,21 @@ Where this fits: OWASP LLM Top 10 2025 LLM02 Sensitive Information Disclosure; N
 
 A team routes prompts to cheap cloud models, and a router that picks by cost first sends one resume, key or patient note to a vendor with no way to take it back. This router classifies the prompt first and picks a destination second. Cost decides only among the destinations the class allows.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    P["prompt messages"] --> C["router.py<br/>classify()"]
+    C --> V["router.py<br/>decoded_views(), canon()"]
+    V --> R["router.py<br/>route()"]
+    R --> L["router.py<br/>log_line()"]
+    K["cases.jsonl<br/>benign.jsonl"] --> E["evaluate.py"]
+    E --> R
+    S["run.sh"] --> E
+    S --> T["tests/<br/>pytest"]
+    M["mutants.py"] --> T
+```
+
 ## Ticket
 
 | Field | Value |
@@ -35,6 +50,8 @@ bash run.sh
 python3 -m pip install pytest
 bash run.sh
 ```
+
+In a container: `docker build -t sensitivity-egress-router . && docker run --rm sensitivity-egress-router`
 
 `bash run.sh` runs `python3 evaluate.py` and then `python3 -m pytest -q`. It finishes in about a second. `python3 evaluate.py` printed:
 
@@ -192,7 +209,7 @@ RED-RUN.txt is the first test run, made before router.py held any logic (a route
 
 The workflow in .github/workflows/ci.yml runs `python evaluate.py` and `python -m pytest -q` on push and pull request, with each action pinned to a commit.
 
-## Architecture
+## File map
 
 | Path | Role | Lines |
 |---|---|---|

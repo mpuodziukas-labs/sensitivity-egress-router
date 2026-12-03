@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sensitivity-egress-router"
+version = "0.1.0"
+description = "Classifies a prompt first and picks local, cloud or refused second, so sensitive prompts never reach a cloud destination."
+requires-python = ">=3.8"
+license = { text = "MIT" }
+dependencies = []
+
+[tool.pytest.ini_options]
+addopts = "-p no:cacheprovider"
+testpaths = ["tests"]
+
+[tool.setuptools]
+py-modules = ["router", "evaluate", "mutants"]
