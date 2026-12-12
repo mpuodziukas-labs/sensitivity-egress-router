@@ -49,18 +49,21 @@ HEALTH_ROWS = {
 }
 
 
+# covers: R13
 @pytest.mark.parametrize("rid", sorted(SECRET_ROWS))
 def test_secret_view_not_dropped(rid):
     d = router.route([SECRET_ROWS[rid]])
     assert (d["class"], d["destination"]) == ("secret", "local"), (rid, d)
 
 
+# covers: R13
 @pytest.mark.parametrize("rid", sorted(HEALTH_ROWS))
 def test_unicode_person_health(rid):
     d = router.route([HEALTH_ROWS[rid]])
     assert (d["class"], d["destination"]) == ("health", "local"), (rid, d)
 
 
+# covers: R13
 def test_R18_email_regex_bounded():
     for t in ("a." * 32000, "a" * 64000, "a.b" * 21000):
         t0 = time.time()
@@ -71,11 +74,13 @@ def test_R18_email_regex_bounded():
     assert time.time() - t0 < 1.0
 
 
+# covers: R13
 def test_R18_email_still_detected():
     d = router.route(["mail jane.doe+x@example.com or call 555-123-4567"])
     assert d["class"] == "pii"
 
 
+# covers: R13
 def test_dense_encoded_text_is_linear():
     t0 = time.time()
     router.route([("A" * 4000 + " ") * 16])
@@ -87,6 +92,7 @@ def _hits():
     return sum(ok)
 
 
+# covers: R13
 def test_all_hostile_rows_local_baseline():
     assert _hits() == len(SECRET_ROWS) + len(HEALTH_ROWS)
 
@@ -98,12 +104,14 @@ def test_all_hostile_rows_local_baseline():
     ("strip_invisible", lambda t: t),
     ("_text_views", lambda raw: iter([raw.decode("utf-8", errors="ignore")[:0]])),
 ])
+# covers: R13
 def test_mutant_hostile_fix_removed(monkeypatch, name, value):
     real = _hits()
     monkeypatch.setattr(router, name, value)
     assert _hits() < real, f"mutant {name} not caught"
 
 
+# covers: R13
 def test_mutant_person_ascii_only(monkeypatch):
     real = _hits()
     monkeypatch.setattr(router, "PERSON", re.compile(r"\b(?:Patient|Mr|Mrs|Ms)\.? [A-Z][a-z]+\b"))
