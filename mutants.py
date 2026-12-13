@@ -7,6 +7,7 @@ TIMEOUT = 30
 P = "tests/test_proof.py"
 H = "tests/test_hostile.py"
 V = "tests/test_v2.py"
+R = "tests/test_redteam_20261213.py"
 S = "router.py"
 # (name, file, text to remove, text to put in, test file that must fail)
 MUTANTS = [
@@ -33,14 +34,25 @@ MUTANTS = [
     ("pii: a date of birth is not matched", S, "    if DOB.search(text):", "    if False:", P),
     ("health: a diagnosis with a person is not matched", S, "    if HEALTH.search(text) and PERSON.search(text):", "    if False:", P),
     ("window: a secret split over turns is not joined", S, '    texts = ("\\n".join(window), "".join(window))', '    texts = ("\\n".join(window),)', P),
-    ("v2: an overlong run is decoded instead of kept local", S, "        if overlong(text):\n            return \"unclassified\", \"unclassified\"", "        if False:\n            return \"unclassified\", \"unclassified\"", V),
+    ("v2: an overlong run is decoded instead of kept local", S, "        if overlong(text) or heavy(text):\n            return \"unclassified\", \"unclassified\"", "        if False:\n            return \"unclassified\", \"unclassified\"", V),
     ("v2: compatibility forms are not normalized", S, '    return unicodedata.normalize("NFKC", text)', "    return text", V),
     ("v2: invisible format characters are kept", S, '    return (cat == "Cf" or', "    return (False or", V),
-    ("v2: the decoded views are not scanned", S, "        for tag, dec in decoded_views(view):", "        for tag, dec in []:", V),
+    ("v2: the decoded views are not scanned", S, "            for tag, dec in decoded_views(text):", "            for tag, dec in []:", V),
     ("v2: hex encoded text is not decoded", S, '("hex", decode_hex), ', "", V),
     ("v2: url encoded text is not decoded", S, '("url", decode_url), ', "", V),
     ("v2: a base64 run with a glued prefix is not decoded", S, "        for off in range(4):  # a glued prefix shifts the 4-char alignment", "        for off in range(1):  # a glued prefix shifts the 4-char alignment", H),
     ("v2: json string values are not joined", S, '    if text.lstrip()[:1] in ("{", "["):', "    if False:", H),
+    ("rt: base32 text is not decoded", S, ' ("base32", decode_b32),', "", R),
+    ("rt: escape text is not decoded", S, ' ("escape", decode_escape),', "", R),
+    ("rt: a base32 run with a glued prefix is not decoded", S, "        for off in range(8):  # a glued prefix shifts the 8-char alignment", "        for off in range(1):  # a glued prefix shifts the 8-char alignment", R),
+    ("rt: lowercase base32 is not decoded", S, 'run = m[off:].rstrip("=").upper()', 'run = m[off:].rstrip("=")', R),
+    ("rt: decoded views are not decoded again", S, "MAX_DEPTH = 2", "MAX_DEPTH = 1", R),
+    ("rt: a third layer is not failed closed", S, "    return None, any(_readable(d) for _, text in layer for _, d in decoded_views(text))", "    return None, False", R),
+    ("rt: the readable-view cap is removed", S, "        if len(nxt) > MAX_NODES:", "        if False:", R),
+    ("rt: too deep is not failed closed", S, "        if too_deep:\n            return \"unclassified\", \"unclassified\"  # a further", "        if False:\n            return \"unclassified\", \"unclassified\"  # a further", R),
+    ("rt: an unreadable decoded view is decoded again", S, "    return len(s) >= 8 and s.isascii() and _printable(s)", "    return False", R),
+    ("rt: the work cap is raised a thousandfold", S, "MAX_WORK = 32768 ", "MAX_WORK = 32768000 ", R),
+    ("rt: the work cap is not applied in classify_v2", S, "        if overlong(text) or heavy(text):\n            return", "        if overlong(text):\n            return", R),
 ]
 
 

@@ -98,6 +98,10 @@ def scan_spaced(text):
 
 # ---- v2 decode: canonical and decoded views, every one scanned ----
 MAX_RUN = 4096  # an encoded run longer than this is not decoded: unclassified, so local
+MAX_WORK = 32768  # total characters of encoded-looking runs decoded per request; more is unclassified, so local
+MAX_DEPTH = 2  # decoded views are decoded once more; a third layer is unclassified, so local
+MAX_NODES = 32  # readable decoded views that are decoded again; more is unclassified, so local
+B32 = re.compile(r"[A-Za-z2-7]{16,}={0,6}")
 HEX_RUN = re.compile(r"[0-9A-Fa-f]{16,}")
 URL_ESC = re.compile(r"%[0-9A-Fa-f]{2}")
 _CI = lambda rx: re.compile(rx.pattern, rx.flags | re.I)
@@ -187,6 +191,28 @@ def decode_b64(text):
             yield from _text_views(raw)
 
 
+def decode_b32(text):
+    for m in B32.findall(text):
+        for off in range(8):  # a glued prefix shifts the 8-char alignment
+            run = m[off:].rstrip("=").upper()
+            try:
+                raw = base64.b32decode(run + "=" * (-len(run) % 8))
+            except ValueError:
+                continue
+            yield from _text_views(raw)
+
+
+ESC_X = re.compile(r"\\x([0-9a-fA-F]{2})")
+
+
+def decode_escape(text):
+    """Views with \\xNN escapes resolved (\\uNNNN is resolved by decode_json)."""
+    if "\\x" in text:
+        s = ESC_X.sub(lambda m: chr(int(m.group(1), 16)), text)
+        if s != text:
+            yield s
+
+
 def decode_url(text):
     if URL_ESC.search(text):
         s = unquote(text, errors="replace")
@@ -238,24 +264,55 @@ def scan_views(text):
 
 
 def decoded_views(text):
-    for tag, gen in (("hex", decode_hex), ("url", decode_url), ("base64", decode_b64), ("json", decode_json)):
+    for tag, gen in (("hex", decode_hex), ("url", decode_url), ("base64", decode_b64), ("base32", decode_b32),
+                     ("escape", decode_escape), ("json", decode_json)):
         for s in gen(text):
             yield tag, s
 
 
+def heavy(text):
+    """Too much encoded-looking text to decode in bounded time."""
+    return sum(len(m) for m in B64.findall(text)) > MAX_WORK
+
+
+def _readable(s):
+    return len(s) >= 8 and s.isascii() and _printable(s)
+
+
+def scan_decoded(view):
+    """Scan decoded views, then the views of readable ones, up to MAX_DEPTH layers.
+    Returns (hit, too_deep): hit is (class, rule) or None; too_deep is True when a further layer or too many views remain."""
+    layer = [("", view)]
+    for depth in range(MAX_DEPTH):
+        nxt = []
+        for path, text in layer:
+            for tag, dec in decoded_views(text):
+                d = canon_decoded(dec)
+                hit = scan_views(d)
+                if hit:
+                    return (hit[0], hit[1] + "+" + (path + tag)), False
+                if _readable(d):
+                    nxt.append((path + tag + "+", d))
+        if len(nxt) > MAX_NODES:
+            return None, True
+        layer = nxt
+    return None, any(_readable(d) for _, text in layer for _, d in decoded_views(text))
+
+
 def classify_v2(texts):
     for text in texts:
-        if overlong(text):
+        if overlong(text) or heavy(text):
             return "unclassified", "unclassified"  # too long to decode: unclassified is local
     for text in texts:
         view = canon(text)
         hit = scan_views(view)
         if hit:
             return hit[0], hit[1] + "+canon"
-        for tag, dec in decoded_views(view):
-            hit = scan_views(canon_decoded(dec))
-            if hit:
-                return hit[0], hit[1] + "+" + tag
+        hit, too_deep = scan_decoded(view)
+        if hit:
+            return hit
+        if too_deep:
+            return "unclassified", "unclassified"  # a further layer or too many views: unclassified is local
     return None
 
 
@@ -269,7 +326,7 @@ def classify(messages):
             if hit:
                 return hit
     for text in texts:
-        if overlong(text):
+        if overlong(text) or heavy(text):
             break  # too long to decode: classify_v2 routes it unclassified
         for decoded in decode_b64(text):
             hit = scan_plain(decoded)

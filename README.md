@@ -32,8 +32,8 @@ flowchart LR
 | Out of scope | Paraphrased secrets, images and files, semantic attacks, real traffic and the destinations themselves (see Limitations). |
 | Owner | Michael Puodziukas, michael@puodziukas.dev |
 | Opened | 2026-10-04 |
-| Last verified | 2026-10-25, last line of `python3 evaluate.py` is `benign prompts routed cloud: 43/47 (over-block 4)`; last line of `python3 mutants.py` is `mutants killed 31/31` |
-| Oracle | `bash run.sh` (evaluate table, then every test), plus `python3 mutants.py` with the line `mutants killed 31/31` |
+| Last verified | 2026-12-13, last line of `python3 evaluate.py` is `benign prompts routed cloud: 43/47 (over-block 4)`; last line of `python3 mutants.py` is `mutants killed 42/42` |
+| Oracle | `bash run.sh` (evaluate table, then every test), plus `python3 mutants.py` with the line `mutants killed 42/42` |
 | Dependencies | Runtime: Python 3, standard library only. Test: pytest. |
 | Supported platforms | macOS (evaluate.py and mutants.py measured here, rc=0); Linux through the ubuntu-latest runner in .github/workflows/ci.yml (not measured here). |
 
@@ -164,7 +164,7 @@ benign prompts routed cloud: 43/47 (over-block 4)
 3. Run `python3 mutants.py` to prove the tests can fail. It removes one defense at a time in a scratch copy and requires the matching test file to go red. PASS ends with this line:
 
 ```text
-mutants killed 31/31
+mutants killed 42/42
 ```
 
 4. To route one prompt run `echo '["<prompt text>"]' | python3 router.py`, and add `--local-down` to report local as down. The exit code is 0 for local or cloud and 3 for refused.
@@ -198,7 +198,7 @@ RED-RUN.txt is the first test run, made before router.py held any logic (a route
 - A pattern scanner misses a paraphrase ("the code that starts with s k and then my cat's name"), a secret with no known prefix or shape, a name and a diagnosis that carry no person marker, and anything in an image or an attached file.
 - Semantic attacks are out of scope. A prompt that asks the model to guess a secret, or that describes a patient without a name, a record number or a first-person phrase, routes cloud.
 - Health detection needs a term plus a person marker (Patient, Mr, Mrs or Ms with a capitalized name, MRN, a first-person phrase, or a family member). Both halves are keyword lists and are short.
-- Obfuscation handles spaces, dots and zero-width characters, and base64 and URL-safe base64. Hex, rot13, reversed text, homoglyphs and nested encodings are not handled. A private key header is matched as plain text and as base64 only.
+- Obfuscation handles spaces, dots and zero-width characters, and base64 and URL-safe base64. Hex, URL escapes, base32, `\xNN` and `\uNNNN` escapes are decoded and scanned, up to 2 layers deep; a third layer, more than 32 readable decoded views, or more than 32768 characters of encoded-looking runs routes unclassified (local). Rot13, reversed text and homoglyphs are not handled. A private key header is matched as plain text and as base64 only.
 - The classifier has no real timeout. The tests inject a timeout error to prove the fallback, and a real deployment needs a deadline around the call.
 - The scan covers the messages passed in. If an application adds a system prompt, a file or a tool result after routing, those are not seen.
 - It over-blocks. An email next to a phone number routes local, and so does a health term next to a capitalized word after Patient, Mr, Mrs or Ms.
@@ -251,13 +251,14 @@ benign prompts routed cloud: 43/47 (over-block 4)
 Last line of `python3 mutants.py`:
 
 ```text
-mutants killed 31/31
+mutants killed 42/42
 ```
 
 ## Change log
 
 | Date | Change | Oracle after |
 |---|---|---|
+| 2026-12-13 | Red-team rows RT-E2 and RT-E3: base32 and `\xNN` escape views, 2-layer decoding that fails closed, work cap | `python3 mutants.py` last line `mutants killed 42/42` |
 | 2026-10-25 | Additive restructuring to the README standard: sections added, no old line altered | `python3 mutants.py` last line `mutants killed 31/31` |
 | 2026-10-04 | Hostile review fixes R1 to R18 (date from the Hostile review section) | none: no oracle output was recorded for that review in this change log |
 | 2026-10-04 | Repo opened (date from the Ticket) | none: no oracle output was recorded for that date |
