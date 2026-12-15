@@ -1,6 +1,6 @@
 # sensitivity-egress-router
 
-Proves: a prompt carrying a planted key, SSN or patient note never reaches a cloud destination, even when the cloud is cheaper. Verify in 60s: bash run.sh
+Shows: a prompt carrying a planted key, SSN or patient note never reaches a cloud destination, even when the cloud is cheaper. Run it in 60s: bash run.sh
 
 Where this fits: OWASP LLM Top 10 2025 LLM02 Sensitive Information Disclosure; NIST AI RMF function MANAGE. Sources in SOURCES.md.
 
@@ -82,7 +82,7 @@ echo '["ssn 123-45-6789"]' | python3 router.py --local-down    # prints one log 
 echo '["what is a mutex?"]' | python3 router.py                # prints one log line, exit 0
 ```
 
-## What each planted case proves
+## What each planted case shows
 
 A request is a list of chat messages. The router returns a class (secret, pii, health, clean or unclassified), a destination (local, cloud or refused) and a rule id. Every row of cases.jsonl carries the destination and the rule id it must get. Every value in cases.jsonl and benign.jsonl is synthetic and labeled `"synthetic": true`. Key shapes carry the word EXAMPLE, and the private key header is assembled at run time.
 

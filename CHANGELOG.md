@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- docs: plain wording in README (2026-12-14)
+
 ## 2026-12-13
 
 - fix: decode base32 and \xNN escapes, 2-layer decoding that fails closed, work cap
