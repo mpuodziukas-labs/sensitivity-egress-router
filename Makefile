@@ -14,3 +14,6 @@ mutants:
 # rewrites the results fence in README.md from evaluate.py output
 regen:
 	$(PYTHON) regen.py
+
+.PHONY: selftest
+selftest: mutants  ## planted-bug run: every planted bug must be caught
