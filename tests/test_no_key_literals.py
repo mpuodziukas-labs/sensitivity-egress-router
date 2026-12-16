@@ -7,6 +7,7 @@ sys.path.insert(0, str(ROOT))
 import router
 
 
+# covers: R9
 def test_no_key_shaped_literal_in_any_tracked_file():
     files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
     files = [f for f in files if f]

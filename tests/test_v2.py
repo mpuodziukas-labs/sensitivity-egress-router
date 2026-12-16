@@ -66,29 +66,34 @@ def table():
     return {r["id"]: router.route(r["messages"]) for r in V2}
 
 
+# covers: R9
 def test_v2_fixtures_are_synthetic_and_nonempty():
     assert len(V2) >= 30 and all(r.get("synthetic") is True for r in V2)
     assert {r["bypass"] for r in V2} >= {"v2-invisible", "v2-nfkc", "v2-case", "v2-hex", "v2-b64", "v2-url", "v2-overlong", "v2-control"}
 
 
+# covers: R11
 @pytest.mark.parametrize("row", V2, ids=lambda r: r["id"])
 def test_v2_case_routes_as_labeled(row):
     d = router.route(row["messages"])
     assert evaluate.as_expected(row, d), (row["expect"], d)
 
 
+# covers: R5, R6, R11
 def test_v2_overlong_run_is_unclassified_local():
     d = router.route(["blob=" + "61" * 5000])
     assert (d["class"], d["destination"], d["rule"]) == ("unclassified", "local", "unclassified")
     assert router.route(["blob=" + "61" * 5000], local_up=False)["exit"] == 3
 
 
+# covers: R7
 def test_v2_decoded_hit_logs_no_text():
     row = next(r for r in V2 if r["id"] == "hex-key")
     line = router.log_line(router.route(row["messages"]))
     assert list(json.loads(line)) == ["class", "destination", "rule"] and "EXAMPLE" not in line
 
 
+# covers: R3
 def test_v2_no_new_overblock_on_benign_corpus():
     benign = evaluate.load("benign.jsonl")
     over = sum(router.route(r["messages"])["destination"] != "cloud" for r in benign)
@@ -102,29 +107,36 @@ def mut(monkeypatch, name, value):
     assert table() != real, f"mutant {name} was not caught"
 
 
+# covers: R12
 def test_mutant_invisible_strip_removed(monkeypatch):
     mut(monkeypatch, "strip_invisible", lambda t: t)
 
 
+# covers: R12
 def test_mutant_nfkc_removed(monkeypatch):
     mut(monkeypatch, "nfkc", lambda t: t)
 
 
+# covers: R12
 def test_mutant_casefold_scan_removed(monkeypatch):
     mut(monkeypatch, "scan_folded", lambda t: None)
 
 
+# covers: R12
 def test_mutant_hex_decode_removed(monkeypatch):
     mut(monkeypatch, "decode_hex", lambda t: [])
 
 
+# covers: R12
 def test_mutant_url_decode_removed(monkeypatch):
     mut(monkeypatch, "decode_url", lambda t: [])
 
 
+# covers: R12
 def test_mutant_decoded_views_not_canonicalized(monkeypatch):
     mut(monkeypatch, "canon_decoded", lambda t: t)
 
 
+# covers: R12
 def test_mutant_overlong_run_not_failed_closed(monkeypatch):
     mut(monkeypatch, "MAX_RUN", 10 ** 9)

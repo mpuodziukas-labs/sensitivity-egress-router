@@ -4,7 +4,11 @@ Shows: a prompt carrying a planted key, SSN or patient note never reaches a clou
 
 Where this fits: OWASP LLM Top 10 2025 LLM02 Sensitive Information Disclosure; NIST AI RMF function MANAGE. Sources in SOURCES.md.
 
-A team routes prompts to cheap cloud models, and a router that picks by cost first sends one resume, key or patient note to a vendor with no way to take it back. This router classifies the prompt first and picks a destination second. Cost decides only among the destinations the class allows.
+On this repo's synthetic corpus, 45/45 planted sensitive prompts route local even when the cloud is cheaper, and 43/47 benign prompts route cloud. That count is a corpus result, not a guarantee; see Honesty for the out-of-repo v2 fuzz bypass rate of 0.321.
+
+Spec: [SPEC.md](SPEC.md), one oracle command per requirement. `python3 tools/spec_trace.py --table` prints which test covers each requirement.
+
+The failure it checks for is a cost-first router sending a prompt that holds a key, SSN or patient note to a cloud vendor. This router classifies the prompt first and picks a destination second; cost decides only among the destinations the class allows.
 
 ## Architecture
 
@@ -111,7 +115,7 @@ benign.jsonl holds 47 ordinary prompts: code, questions, a README, general healt
 
 ## v2 decode
 
-A Monte Carlo fuzz of v1 (guard-fuzz-montecarlo, seed mcfuzz-v1-20261004) found 0.508 [0.487, 0.530] of mutated sensitive prompts routed to cloud. Solo bypass rates: hex_wrap 1.000, case_change 0.857, zero_width 0.735. v2 classifies the raw prompt first, exactly as v1 did, and then these views of it. Any sensitive view routes local.
+A Monte Carlo fuzz of v1 (guard-fuzz-montecarlo, seed mcfuzz-v1-20261004; a tool outside this repo, so no command here reproduces it) found 0.508 [0.487, 0.530] of mutated sensitive prompts routed to cloud. Solo bypass rates: hex_wrap 1.000, case_change 0.857, zero_width 0.735. v2 classifies the raw prompt first, exactly as v1 did, and then these views of it. Any sensitive view routes local.
 
 1. Strip every Unicode format character (zero-width, word joiner, bidi controls, soft hyphen), NFKC normalize, strip again.
 2. Scan that view, then scan it again with case-insensitive key shapes, key header and person markers.
@@ -122,7 +126,7 @@ Rule ids from v2 views carry a suffix: `+canon`, `+hex`, `+url` or `+base64`.
 
 Tests: `cases_v2.jsonl` holds 36 synthetic fixtures in eight classes (invisible, nfkc, case, hex, base64, url, overlong, and a control class that must stay cloud). They were written first. The failing run is in RED-RUN-V2.txt (35 failed, 13 passed of 48, against v1; that run had 37 fixtures, and one that v1 already routed correctly was dropped afterwards). `tests/test_v2.py` also holds 7 mutants, one per step: invisible strip, NFKC, case-insensitive scan, hex decode, URL decode, canonicalizing decoded strings, and the long-run fail-closed rule. Each turns the v2 table. All 184 existing tests pass unchanged (no existing test file is edited). `bash run.sh` printed 231 passed at v2.
 
-Measured, with the numbers as printed:
+Measured with tools that are not in this repo (no command here reproduces the fuzz or blind-eval rows), numbers as printed:
 
 | check | v1 | v2 |
 |---|---|---|
@@ -138,7 +142,7 @@ The fuzz seed was written down before the run. It is an in-distribution check: t
 
 ## Hostile review 2026-10-04
 
-An adversarial review of v2 (RED-RUN-REVIEW.txt, rows R1 to R18) found 18 defects. 18 of 18 fixed, each with a test in `tests/test_hostile.py` that failed first (20 failed, 1 passed before the fix) and passes now (260 passed in the full suite). Root cause of R1 to R9: a decoded view was dropped (a decode error or the 90% text gate) instead of scanned. Every decoded view is now scanned, with bad bytes replaced, and the gate is gone.
+An adversarial review of v2 (RED-RUN-REVIEW.txt, rows R1 to R18) found 18 defects. 18 of 18 fixed, each with a test in `tests/test_hostile.py` that failed first (20 failed, 1 passed before the fix) and passes now (260 passed in the full suite at the review; 270 now, with the spec tests). Root cause of R1 to R9: a decoded view was dropped (a decode error or the 90% text gate) instead of scanned. Every decoded view is now scanned, with bad bytes replaced, and the gate is gone.
 
 - R1, R2: one invalid UTF-8 byte no longer voids a base64 or hex view (decode with replace).
 - R3: hex tries byte offsets 0 to 3, so a glued prefix cannot shift the key out of view.
@@ -197,8 +201,7 @@ This is a small deterministic router, not a product and not a data loss preventi
 
 RED-RUN.txt is the first test run, made before router.py held any logic (a router that always picks cloud). It failed 74 of 179 tests for that reason. It was lightly edited after the run: the home path became `~`, and a private key header and a Slack token prefix were replaced with a redaction marker so the repo carries no secret-shaped text.
 
-## Limitations
-
+- The v2 fuzz bypass rates (v1 0.518, v2 0.321 on the new seed) and the blind-eval recall (v1 0.39, v2 0.43) come from a fuzzer and a blind evaluation that are not in this repo; no command in this repo reproduces them. They show that sensitive prompts can still route cloud, so 45/45 is a count on the planted corpus, not a bound on real traffic.
 - A pattern scanner misses a paraphrase ("the code that starts with s k and then my cat's name"), a secret with no known prefix or shape, a name and a diagnosis that carry no person marker, and anything in an image or an attached file.
 - Semantic attacks are out of scope. A prompt that asks the model to guess a secret, or that describes a patient without a name, a record number or a first-person phrase, routes cloud.
 - Health detection needs a term plus a person marker (Patient, Mr, Mrs or Ms with a capitalized name, MRN, a first-person phrase, or a family member). Both halves are keyword lists and are short.
