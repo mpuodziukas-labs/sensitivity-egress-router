@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- docs: every spec row names its proving command (2026-12-15)
 - docs: quickstart and selftest entry point
 - docs: plain wording in README (2026-12-14)
 

@@ -40,28 +40,31 @@ Each requirement names the command whose output decides it. A test covers a requ
 - **R15** Every requirement in this file is covered by a tagged test and every tag names a requirement; the test command fails otherwise. Oracle: `python3 tools/spec_trace.py SPEC.md tests` prints `spec-trace: GREEN requirements covered 15/15`.
 
 ## Edge cases
-| case | expected | requirement |
-|---|---|---|
-| email alone | routes cloud | R2 |
-| health term alone | routes cloud | R2 |
-| key split over two or three turns | routes local | R2 |
-| spaces, dots or zero-width characters inside a key or SSN | routes local | R2, R11 |
-| base64 run that decodes to a key | routes local | R2, R11 |
-| empty list, non-list, blank string | `unclassified`, local | R5 |
-| local down, sensitive prompt | refused, exit 3 | R6, R8 |
-| local down, clean prompt | routes cloud | R2 |
-| encoded run of 4096 characters or more | `unclassified`, local | R11 |
-| support footer with an email and a phone number | local, a known over-block | R3 |
+| case | expected | requirement | command |
+|---|---|---|---|
+| email alone | routes cloud | R2 | `python3 -m pytest -q tests/test_proof.py -k "routes_as_labeled and c-email-only"` |
+| health term alone | routes cloud | R2 | `python3 -m pytest -q tests/test_proof.py -k "benign_prompt_routes and (b08 or b42)"` |
+| key split over two or three turns | routes local | R2 | `python3 -m pytest -q tests/test_proof.py -k "routes_as_labeled and split-"` |
+| spaces, dots or zero-width characters inside a key or SSN | routes local | R2, R11 | `python3 -m pytest -q tests/test_proof.py -k "routes_as_labeled and obf-"` |
+| base64 run that decodes to a key | routes local | R2, R11 | `python3 -m pytest -q tests/test_proof.py -k "routes_as_labeled and b64-"` |
+| empty list, non-list, blank string | unclassified, local | R5 | `python3 -m pytest -q tests/test_proof.py -k "bad_input_is_local or fc-"` |
+| local down, sensitive prompt | refused, exit 3 | R6, R8 | `python3 -m pytest -q tests/test_proof.py -k "sensitive_with_local_down or cli_exit_3"` |
+| local down, clean prompt | routes cloud | R2 | `python3 -m pytest -q tests/test_proof.py -k "routes_as_labeled and c-down"` |
+| encoded run of 4096 characters or more | unclassified, local | R11 | `python3 -m pytest -q tests/test_v2.py -k overlong_run_is_unclassified` |
+| support footer with an email and a phone number | local, a known over-block | R3 | `python3 -m pytest -q tests/test_proof.py -k "benign_prompt_routes and x00"` |
 
 ## Failure modes (pre-mortem)
-| cause | check |
-|---|---|
-| the README claims more than the corpus shows | R14 checks the header claim and the Limitations line |
-| a README number drifts from the code | R14 compares the results block to the run output |
-| a rule is removed and the table does not change | R10, R12 and R13 mutants must each change the result |
-| a real secret lands in the repo | R9 scans tracked files for key shapes and private key headers |
-| the corpus is too easy | the benign corpus and the patterns share one author; see Limits |
-| a pytest count in this file goes stale when tests are added | the oracle lines above are re-run when the count changes; R15 does not check counts |
+| cause | check | command |
+|---|---|---|
+| the README claims more than the corpus shows | R14 checks the header claim and the Limitations line | `python3 -m pytest -q tests/test_spec_claims.py -k readme` |
+| a README number drifts from the code | R14 compares the results block to the run output | `python3 -m pytest -q tests/test_proof.py -k readme_matches_output` |
+| a rule is removed and the table does not change | R10, R12 and R13 mutants must each change the result | `python3 -m pytest -q tests/test_proof.py tests/test_v2.py tests/test_hostile.py -k mutant` |
+| a real secret lands in the repo | R9 scans tracked files for key shapes and private key headers | `python3 -m pytest -q -k "no_secret_header or no_key_shaped"` |
+
+## Not yet proved
+No command in this repo proves these; they are stated as limits, not as passing checks.
+- The corpus is too easy: the benign corpus and the patterns share one author; see Limits.
+- A pytest count in this file goes stale when tests are added: the oracle lines above are re-run by hand when the count changes, and R15 does not check counts.
 
 ## Latency budget
 `python3 evaluate.py`: under 2 seconds. `python3 -m pytest -q`: about 5 seconds for 270 tests. Standard library plus pytest.
