@@ -1,10 +1,10 @@
 # sensitivity-egress-router
 
-Shows: a prompt carrying a planted key, SSN or patient note never reaches a cloud destination, even when the cloud is cheaper. Run it in 60s: bash run.sh
+Shows: on this repo's synthetic corpus, 45/45 planted sensitive prompts (key, SSN, patient note and other classes) route local even when the cloud is cheaper, and 43/47 benign prompts route cloud. Run it in 60s: bash run.sh
 
 Where this fits: OWASP LLM Top 10 2025 LLM02 Sensitive Information Disclosure; NIST AI RMF function MANAGE. Sources in SOURCES.md.
 
-On this repo's synthetic corpus, 45/45 planted sensitive prompts route local even when the cloud is cheaper, and 43/47 benign prompts route cloud. That count is a corpus result, not a guarantee; see Honesty for the out-of-repo v2 fuzz bypass rate of 0.321.
+That count is a corpus result, not a guarantee; see Limitations for the out-of-repo v2 fuzz bypass rate of 0.321.
 
 Spec: [SPEC.md](SPEC.md), one oracle command per requirement. `python3 tools/spec_trace.py --table` prints which test covers each requirement.
 
@@ -195,7 +195,7 @@ The router sent a prompt to cloud that was later found to hold a key, an SSN or 
 2. Replay: build the same message list, run `python3 router.py` on it with the real local state, and read the class and rule id. If the class is clean, add the prompt as a row in cases.jsonl, fix the pattern in `router.py`, and add a mutant to `mutants.py`. Then run `bash run.sh` and `python3 mutants.py` and expect every count N/N. Rotate the exposed key through its issuer.
 3. Tell: the owner (michael@puodziukas.dev) and every team whose prompts pass through this router. Name the missing pattern and the Limitations item that covers it.
 
-## Honesty
+## Limitations
 
 This is a small deterministic router, not a product and not a data loss prevention system. The cases are synthetic and written for this repo. I did not test it against real traffic, real vendor APIs, a real local model or real people's data, and the benign corpus is small and written by the same author as the patterns. The destination names are labels and the costs are made-up numbers. The router decides where a prompt goes. It does not send the prompt, and it does not check that the destination keeps its side of the deal.
 
