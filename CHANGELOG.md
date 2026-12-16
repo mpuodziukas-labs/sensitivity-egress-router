@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-16
+
+- docs: first-screen if/then block, control map with OSCAL file, plainer README prose
+
 ## Unreleased
 - docs: every spec row names its proving command (2026-12-15)
 - docs: quickstart and selftest entry point
