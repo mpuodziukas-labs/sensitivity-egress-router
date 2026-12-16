@@ -2,6 +2,7 @@
 
 ## 2026-12-16
 
+- fix: Limitations line keeps the phrase its spec test checks
 - docs: first-screen if/then block, control map with OSCAL file, plainer README prose
 
 ## Unreleased
