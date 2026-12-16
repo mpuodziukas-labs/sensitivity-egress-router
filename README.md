@@ -195,6 +195,10 @@ The router sent a prompt to cloud that was later found to hold a key, an SSN or 
 2. Replay: build the same message list, run `python3 router.py` on it with the real local state, and read the class and rule id. If the class is clean, add the prompt as a row in cases.jsonl, fix the pattern in `router.py`, and add a mutant to `mutants.py`. Then run `bash run.sh` and `python3 mutants.py` and expect every count N/N. Rotate the exposed key through its issuer.
 3. Tell: the owner (michael@puodziukas.dev) and every team whose prompts pass through this router. Name the missing pattern and the Limitations item that covers it.
 
+## Honesty Statement
+
+The cases are synthetic and written for this repo; the counts above are corpus results, not guarantees. The limits follow.
+
 ## Limitations
 
 This is a small deterministic router, not a product and not a data loss prevention system. The cases are synthetic and written for this repo. I did not test it against real traffic, real vendor APIs, a real local model or real people's data, and the benign corpus is small and written by the same author as the patterns. The destination names are labels and the costs are made-up numbers. The router decides where a prompt goes. It does not send the prompt, and it does not check that the destination keeps its side of the deal.
